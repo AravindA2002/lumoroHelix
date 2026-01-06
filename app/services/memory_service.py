@@ -237,6 +237,7 @@ class MemoryService(BaseService):
                 
                 # Extract timestamp
                 timestamp_str = metadata.pop('timestamp', None)
+                
                 timestamp = (
                     datetime.fromisoformat(timestamp_str)
                     if timestamp_str else datetime.utcnow()
