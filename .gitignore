@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*. py[cod]
+*$py.class
+. venv/
+venv/
+
+# ChromaDB local storage
+chroma_data/
+
+# Models cache
+models/
+
+# Environment
+.env
+
+# IDE
+.vscode/
+. idea/

@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>HelixCortex Live Dashboard</title>
+    <script src="https://cdn.plot.ly/plotly-2.26.0.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+        }
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+            font-size: 48px;
+            margin-bottom: 10px;
+        }
+        .subtitle {
+            text-align: center;
+            color: #666;
+            font-size: 20px;
+            margin-bottom: 40px;
+        }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 40px;
+        }
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            transition: transform 0.3s;
+        }
+        .stat-card:hover {
+            transform: translateY(-5px);
+        }
+        .stat-number {
+            font-size: 56px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        .stat-label {
+            font-size: 18px;
+        }
+        #plotDiv {
+            width: 100%;
+            height: 800px;
+            margin: 20px 0;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            background: white;
+        }
+        .controls {
+            text-align: center;
+            margin: 30px 0;
+        }
+        button {
+            padding: 15px 40px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            margin: 0 10px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            transition: transform 0.3s;
+        }
+        button:hover {
+            transform: translateY(-2px);
+        }
+        .loading {
+            text-align: center;
+            padding: 40px;
+            font-size: 24px;
+            color: #667eea;
+        }
+        .error {
+            background: #fee;
+            color: #c00;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+            display: none;
+        }
+        .legend {
+            background: #f8f9fa;
+            padding: 25px;
+            border-radius: 10px;
+            margin-top: 30px;
+        }
+        .legend h3 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+        .legend-item {
+            display: inline-block;
+            margin: 10px 20px 10px 0;
+        }
+        .legend-color {
+            display: inline-block;
+            width: 24px;
+            height: 24px;
+            margin-right: 8px;
+            vertical-align: middle;
+            border-radius: 4px;
+            border: 1px solid #ccc;
+        }
+        .status {
+            text-align: center;
+            margin: 20px 0;
+            font-size: 16px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧬 HelixCortex Live Dashboard</h1>
+        <p class="subtitle">Real-time 3D Memory Structure Visualization</p>
+        
+        <div class="stats" id="stats">
+            <div class="stat-card">
+                <div class="stat-number" id="totalMemories">-</div>
+                <div class="stat-label">Total Memories</div>
+            </div>
+            <div class="stat-card" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">
+                <div class="stat-number">2</div>
+                <div class="stat-label">DNA Strands</div>
+            </div>
+            <div class="stat-card" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);">
+                <div class="stat-number" id="crossLinks">-</div>
+                <div class="stat-label">Cross Links</div>
+            </div>
+            <div class="stat-card" style="background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);">
+                <div class="stat-number" id="semanticLinks">-</div>
+                <div class="stat-label">Semantic Links</div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button onclick="loadVisualization()">🔄 Refresh Data</button>
+            <button onclick="window.open('http://localhost:8080/api/v1/docs', '_blank')">📝 API Docs</button>
+            <button onclick="window.open('http://localhost:7474', '_blank')">🗄️ Neo4j Browser</button>
+        </div>
+
+        <div class="status" id="status">Loading...</div>
+        <div id="error" class="error"></div>
+        <div id="plotDiv"></div>
+
+        <div class="legend">
+            <h3>📍 Legend</h3>
+            <div class="legend-item">
+                <span class="legend-color" style="background: rgb(0, 123, 255);"></span>
+                <strong>Strand 0 (Blue):</strong> Even positions in helix
+            </div>
+            <div class="legend-item">
+                <span class="legend-color" style="background: rgb(220, 53, 69);"></span>
+                <strong>Strand 1 (Red):</strong> Odd positions in helix
+            </div>
+            <div class="legend-item">
+                <span class="legend-color" style="background: rgba(150, 150, 150, 0.4);"></span>
+                <strong>Cross Links:</strong> Structural backbone connections
+            </div>
+            <div class="legend-item">
+                <span class="legend-color" style="background: rgba(255, 193, 7, 0.6);"></span>
+                <strong>Semantic Links:</strong> Content similarity connections
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8080/api/v1';
+        
+        async function loadVisualization() {
+            const statusEl = document.getElementById('status');
+            const errorEl = document.getElementById('error');
+            
+            try {
+                statusEl.textContent = '⏳ Fetching data from API...';
+                errorEl.style.display = 'none';
+                
+                // Fetch visualization data
+                const response = await fetch(`${API_BASE}/visualization/helix?limit=100`);
+                
+                if (!response.ok) {
+                    throw new Error(`API returned ${response.status}: ${response.statusText}`);
+                }
+                
+                const result = await response.json();
+                
+                console.log('API Response:', result);
+                
+                if (!result.success || !result.visualization_data) {
+                    throw new Error('Invalid response structure');
+                }
+                
+                const vizData = result.visualization_data;
+                
+                // Update stats
+                document.getElementById('totalMemories').textContent = result.total_atoms || 0;
+                
+                // Count connections
+                let crossLinks = 0;
+                let semanticLinks = 0;
+                
+                vizData.data.forEach(trace => {
+                    if (trace.name === 'Cross Links') {
+                        crossLinks = trace.x ? trace.x.filter(x => x !== null).length / 2 : 0;
+                    } else if (trace.name === 'Semantic Links') {
+                        semanticLinks = trace.x ? trace.x.filter(x => x !== null).length / 2 : 0;
+                    }
+                });
+                
+                document.getElementById('crossLinks').textContent = Math.floor(crossLinks);
+                document.getElementById('semanticLinks').textContent = Math.floor(semanticLinks);
+                
+                // Create the plot
+                statusEl.textContent = '🎨 Rendering 3D visualization...';
+                
+                await Plotly.newPlot('plotDiv', vizData.data, vizData.layout, {
+                    responsive: true,
+                    displayModeBar: true,
+                    displaylogo: false,
+                    modeBarButtonsToRemove: ['toImage']
+                });
+                
+                statusEl.textContent = `✅ Visualization loaded successfully!  Last updated: ${new Date().toLocaleTimeString()}`;
+                console.log('✓ Visualization rendered successfully');
+                
+            } catch (error) {
+                console.error('Error loading visualization:', error);
+                statusEl.textContent = '❌ Failed to load visualization';
+                errorEl.style.display = 'block';
+                errorEl.textContent = `Error: ${error.message}`;
+            }
+        }
+        
+        // Load on page load
+        window.addEventListener('load', loadVisualization);
+        
+        // Auto-refresh every 30 seconds (optional)
+        // setInterval(loadVisualization, 30000);
+    </script>
+</body>
+</html>
